@@ -46,17 +46,21 @@ def solve_component(universe, masks):
     while unc:
         best = 0
         best_gain = -1
+        unc_pc = unc.bit_count()
         for m in masks:
             gain = (m & unc).bit_count()
             if gain > best_gain:
                 best_gain = gain
                 best = m
+                if gain == unc_pc:
+                    break  # one subset finishes the cover; cannot do better
         unc &= ~best
         ub += 1
 
     pc = universe.bit_count()
     # Lower bound: smallest t whose t largest subsets reach pc elements.
     sizes = sorted((m.bit_count() for m in masks), reverse=True)
+    max_size = sizes[0] if sizes else 0
     acc = 0
     lb = 0
     for s in sizes:
@@ -113,8 +117,13 @@ def solve_component(universe, masks):
                     break
         # Cover bound: some subset must add at least ceil(pc/k) new
         # elements, else k subsets cannot reach pc.  Early exit as soon
-        # as one subset is big enough.
-        need = (unc.bit_count() + k - 1) // k
+        # as one subset is big enough.  The pc > k * max_size test first
+        # prunes hopeless nodes without scanning every subset.
+        unc_pc = unc.bit_count()
+        if unc_pc > k * max_size:
+            failed[unc] = k
+            return False
+        need = (unc_pc + k - 1) // k
         for m in masks:
             if (m & unc).bit_count() >= need:
                 break
